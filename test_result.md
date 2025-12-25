@@ -101,3 +101,48 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: "Fix knowledge level progression bug in AdaptiLearn - level is stuck at 33 and not progressing when users ask more complex questions"
+
+backend:
+  - task: "Knowledge Level Reassessment Logic"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Fixed assessment logic to run every 4 messages instead of only once. Changed condition from 'progress.messagesAnalyzed >= 3' to a proper reassessment trigger that checks after 3 messages (messagesAnalyzed == 0) OR every 4 messages (totalMessages % 4 == 0)"
+  
+  - task: "Message Counter Tracking"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Added totalMessages increment after each user message storage. Updated update_subject_progress to only increment messagesAnalyzed (not totalMessages). This ensures proper tracking for reassessment triggers."
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 0
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Knowledge Level Reassessment Logic"
+    - "Message Counter Tracking"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: "Fixed the knowledge level progression bug. Changes made: 1) Modified assessment logic to reassess every 4 messages instead of only once, 2) Fixed totalMessages counter to increment on every message, 3) Ensured messagesAnalyzed only increments during actual assessments. Backend is running successfully. Ready for testing with the demo script - user should now see level progression from 33 → 50+ → 67+ as questions become more sophisticated."
