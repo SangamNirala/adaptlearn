@@ -411,6 +411,9 @@ async def get_or_create_subject_progress(user_id: str, subject_id: str, display_
     )
     
     if progress_doc:
+        # Ensure knowledgeLevel is an integer
+        if 'knowledgeLevel' in progress_doc and isinstance(progress_doc['knowledgeLevel'], float):
+            progress_doc['knowledgeLevel'] = int(progress_doc['knowledgeLevel'])
         return SubjectProgress(**progress_doc)
     
     # Create new subject progress
