@@ -102,9 +102,21 @@
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
 
-user_problem_statement: "Test the knowledge level progression feature in AdaptiLearn - Fixed a bug where knowledge levels weren't increasing beyond 33 when users asked more complex questions. The assessment logic now runs initial assessment after 3 user messages and re-assesses every 4 messages to track progression."
+user_problem_statement: "Added Gemini Image Generation feature to AdaptiLearn - The system now intelligently generates relevant AI images along with text explanations for visual topics (biology, astronomy, architecture, etc.) to enhance learning. Images are displayed in chat and can be viewed in fullscreen with download capability."
 
 backend:
+  - task: "AI Image Generation Integration"
+    implemented: true
+    working: "NA"
+    file: "server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Integrated Gemini Imagen 4.0 for visual learning. Added should_generate_image() to intelligently detect visual topics, generate_images() to create base64 images, updated ChatResponse model to include images field. Backend ready for testing."
+
   - task: "Knowledge Level Progression Feature"
     implemented: true
     working: true
