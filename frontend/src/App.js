@@ -300,6 +300,22 @@ function App() {
                 </div>
                 <div className="message-content">
                   <div className="message-text">{msg.content}</div>
+                  
+                  {/* Display generated images */}
+                  {msg.images && msg.images.length > 0 && (
+                    <div className="message-images">
+                      {msg.images.map((img, imgIdx) => (
+                        <img
+                          key={imgIdx}
+                          src={`data:image/png;base64,${img}`}
+                          alt={`Generated visualization ${imgIdx + 1}`}
+                          className="generated-image"
+                          onClick={() => setLightboxImage(`data:image/png;base64,${img}`)}
+                          data-testid={`generated-image-${imgIdx}`}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
