@@ -128,6 +128,18 @@ backend:
       - working: true
         agent: "main"
         comment: "Added totalMessages increment after each user message storage. Updated update_subject_progress to only increment messagesAnalyzed (not totalMessages). This ensures proper tracking for reassessment triggers."
+  
+  - task: "Knowledge Level Type Conversion"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Fixed validation error by converting knowledgeLevel from float to int. The AI was returning values like 73.35, 76.35 but ChatResponse expected integer. Added int() conversion in both update_subject_progress function and when assigning to progress.knowledgeLevel. This fix resolves the 'Sorry, I encountered an error' message users were seeing."
 
 metadata:
   created_by: "main_agent"
