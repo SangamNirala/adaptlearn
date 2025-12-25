@@ -518,7 +518,9 @@ async def chat(request: ChatRequest, x_user_id: str = Header(...)):
                 [{'role': m['role'], 'content': m['content']} for m in messages[-10:]],
                 subject_name,
                 progress.levelCategory,
-                user.preferences
+                user.preferences,
+                user.age,
+                user.workType
             )
         
         # Store assistant message
