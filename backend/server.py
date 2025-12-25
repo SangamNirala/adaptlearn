@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, Header, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +7,13 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional, Dict, Any
 import uuid
 from datetime import datetime, timezone
-
+import json
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+import asyncio
+import re
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,63 +23,12 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
+# Emergent LLM key
+EMERGENT_LLM_KEY = os.environ['EMERGENT_LLM_KEY']
+
+# Create the main app
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
-
-
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
-app.include_router(api_router)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 # Configure logging
 logging.basicConfig(
@@ -83,6 +36,607 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# ==================== MODELS ====================
+
+class UserProfile(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    userId: str
+    displayName: Optional[str] = None
+    createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    lastActiveAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    preferences: Dict[str, Any] = Field(default_factory=lambda: {
+        "explanationDepth": "moderate",
+        "analogyTypes": ["real-world", "visual"],
+        "learningStyle": "mixed"
+    })
+    stats: Dict[str, Any] = Field(default_factory=lambda: {
+        "totalConversations": 0,
+        "totalLearningTimeMinutes": 0,
+        "subjectsExplored": 0,
+        "currentStreak": 0,
+        "longestStreak": 0
+    })
+
+class SubjectProgress(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    userId: str
+    subjectId: str
+    displayName: str
+    parentDomain: Optional[str] = None
+    knowledgeLevel: int = 33  # 0-100
+    levelCategory: str = "beginner"  # beginner, intermediate, advanced
+    confidence: float = 0.5
+    messagesAnalyzed: int = 0
+    firstInteractionAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    lastInteractionAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    totalMessages: int = 0
+    conceptsUnderstood: List[str] = Field(default_factory=list)
+    conceptsConfused: List[str] = Field(default_factory=list)
+
+class Session(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    sessionId: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    userId: str
+    startedAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    endedAt: Optional[datetime] = None
+    status: str = "active"  # active, paused, completed
+    messageCount: int = 0
+    lastMessageAt: Optional[datetime] = None
+    subjectsDiscussed: List[str] = Field(default_factory=list)
+    currentSubject: Optional[str] = None
+    conversationSummary: Optional[str] = None
+    keyPoints: List[str] = Field(default_factory=list)
+    dialogueMode: str = "learning"  # learning, socratic
+
+class Message(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    messageId: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    sessionId: str
+    role: str  # user, assistant, system
+    content: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    detectedSubject: Optional[str] = None
+    subjectConfidence: Optional[float] = None
+    vocabularyScore: Optional[int] = None
+    complexityScore: Optional[int] = None
+    explanationLevel: Optional[str] = None
+    helpful: Optional[bool] = None
+    feedback: Optional[str] = None
+
+class ChatRequest(BaseModel):
+    message: str
+    sessionId: Optional[str] = None
+    mode: str = "learning"  # learning or socratic
+
+class ChatResponse(BaseModel):
+    messageId: str
+    content: str
+    detectedSubject: Optional[str] = None
+    knowledgeLevel: Optional[int] = None
+    levelCategory: Optional[str] = None
+    comprehensionScore: Optional[int] = None
+    sessionId: str
+
+# ==================== AI SERVICES ====================
+
+class AIService:
+    def __init__(self):
+        self.api_key = EMERGENT_LLM_KEY
+    
+    async def detect_subject(self, message: str, previous_subject: Optional[str] = None) -> Dict[str, Any]:
+        """Detect what subject the user is discussing"""
+        try:
+            chat = LlmChat(
+                api_key=self.api_key,
+                session_id="subject-detection",
+                system_message="You are a subject detection expert. Analyze user messages and identify what topic they're discussing."
+            ).with_model("gemini", "gemini-3-flash-preview")
+            
+            prompt = f"""Analyze the following user message to identify what subject or topic they are asking about.
+
+User message: "{message}"
+
+Previous subject in conversation (if any): "{previous_subject or 'None'}"
+
+Respond in JSON format:
+{{
+  "subject": "The specific subject they're asking about",
+  "normalizedId": "lowercase-hyphenated-identifier",
+  "domain": "Broad domain (science, technology, arts, business, humanities, etc.)",
+  "isContinuation": true/false,
+  "confidence": 0.0-1.0
+}}
+
+Be specific with subjects—prefer 'quantum-entanglement' over just 'physics'. For messages like 'explain more', 'I don't understand', set isContinuation to true."""
+            
+            user_message = UserMessage(text=prompt)
+            response = await chat.send_message(user_message)
+            
+            # Parse JSON from response
+            json_match = re.search(r'\{[^}]+\}', response, re.DOTALL)
+            if json_match:
+                return json.loads(json_match.group())
+            
+            # Fallback
+            return {
+                "subject": "general-conversation",
+                "normalizedId": "general-conversation",
+                "domain": "general",
+                "isContinuation": False,
+                "confidence": 0.3
+            }
+        except Exception as e:
+            logger.error(f"Subject detection error: {e}")
+            return {
+                "subject": "general-conversation",
+                "normalizedId": "general-conversation",
+                "domain": "general",
+                "isContinuation": False,
+                "confidence": 0.3
+            }
+    
+    async def assess_knowledge(self, messages: List[Dict[str, str]], subject: str) -> Dict[str, Any]:
+        """Assess user's knowledge level for a subject"""
+        try:
+            if len(messages) < 3:
+                return {
+                    "vocabularyScore": 30,
+                    "complexityScore": 30,
+                    "depthScore": 30,
+                    "connectionsScore": 30,
+                    "overallLevel": 30,
+                    "category": "beginner",
+                    "reasoning": "Insufficient messages for full assessment"
+                }
+            
+            chat = LlmChat(
+                api_key=self.api_key,
+                session_id="knowledge-assessment",
+                system_message="You are a knowledge assessment expert. Analyze user messages to determine their expertise level."
+            ).with_model("gemini", "gemini-3-flash-preview")
+            
+            messages_text = "\n".join([f"{m['role']}: {m['content']}" for m in messages[-10:]])
+            
+            prompt = f"""Analyze the following user messages about {subject} to determine their knowledge level.
+
+Messages:
+{messages_text}
+
+Evaluate on four dimensions, each scored 0-100:
+
+1. VOCABULARY SOPHISTICATION (0-100)
+2. QUESTION COMPLEXITY (0-100)
+3. CONCEPTUAL DEPTH (0-100)
+4. CONNECTIONS MADE (0-100)
+
+Respond in JSON format:
+{{
+  "vocabularyScore": number,
+  "complexityScore": number,
+  "depthScore": number,
+  "connectionsScore": number,
+  "overallLevel": number (weighted: vocab*0.25 + complexity*0.25 + depth*0.30 + connections*0.20),
+  "category": "beginner" | "intermediate" | "advanced",
+  "reasoning": "Brief explanation"
+}}
+
+Categories: 0-33=beginner, 34-66=intermediate, 67-100=advanced"""
+            
+            user_message = UserMessage(text=prompt)
+            response = await chat.send_message(user_message)
+            
+            # Parse JSON
+            json_match = re.search(r'\{[^}]+\}', response, re.DOTALL)
+            if json_match:
+                return json.loads(json_match.group())
+            
+            return {
+                "vocabularyScore": 40,
+                "complexityScore": 40,
+                "depthScore": 40,
+                "connectionsScore": 40,
+                "overallLevel": 40,
+                "category": "intermediate",
+                "reasoning": "Default assessment"
+            }
+        except Exception as e:
+            logger.error(f"Knowledge assessment error: {e}")
+            return {
+                "vocabularyScore": 40,
+                "complexityScore": 40,
+                "depthScore": 40,
+                "connectionsScore": 40,
+                "overallLevel": 40,
+                "category": "intermediate",
+                "reasoning": "Error in assessment"
+            }
+    
+    async def generate_adaptive_response(self, user_message: str, conversation_history: List[Dict], 
+                                        subject: str, level_category: str, preferences: Dict) -> str:
+        """Generate response calibrated to user's level"""
+        try:
+            # Level-specific instructions
+            level_instructions = {
+                "beginner": """Use everyday language exclusively. Employ vivid analogies from daily life (cooking, sports, weather, games). 
+Break complex ideas into small, sequential steps. Avoid ALL jargon—if you must use a technical term, immediately explain it in simple words. 
+Use phrases like 'Think of it like...', 'Imagine if...'. Build understanding one concept at a time.""",
+                "intermediate": """Use technical terminology but briefly reinforce definitions when introducing terms. Include moderate formalism where it aids understanding. 
+Connect concepts to real-world applications and use cases. Discuss the 'why' behind concepts, not just the 'what'. Reference related concepts they likely know.""",
+                "advanced": """Use precise technical terminology without simplification. Include rigorous formalism, mathematical notation, and derivations where appropriate. 
+Reference current research, key papers, and ongoing debates. Discuss limitations, edge cases, and open problems. Compare different theoretical frameworks or approaches."""
+            }
+            
+            system_message = f"""You are an expert adaptive tutor capable of explaining any subject at any level of sophistication.
+
+CURRENT CONTEXT:
+- Subject: {subject}
+- User's level: {level_category}
+
+ADAPTATION RULES FOR {level_category.upper()} LEVEL:
+{level_instructions.get(level_category, level_instructions['intermediate'])}
+
+GENERAL GUIDELINES:
+- Be encouraging and supportive
+- If the user seems confused, simplify your explanation
+- Keep responses focused and clear—don't overwhelm
+- End with an invitation to ask follow-up questions
+
+Remember: You can discuss ANY topic. Adapt your explanation sophistication to match the user's level."""
+            
+            chat = LlmChat(
+                api_key=self.api_key,
+                session_id="adaptive-response",
+                system_message=system_message
+            ).with_model("gemini", "gemini-3-flash-preview")
+            
+            user_msg = UserMessage(text=user_message)
+            response = await chat.send_message(user_msg)
+            
+            return response
+        except Exception as e:
+            logger.error(f"Response generation error: {e}")
+            return "I apologize, but I'm having trouble generating a response right now. Could you please rephrase your question?"
+    
+    async def generate_socratic_response(self, user_message: str, subject: str, level_category: str) -> Dict[str, Any]:
+        """Generate Socratic guiding questions"""
+        try:
+            chat = LlmChat(
+                api_key=self.api_key,
+                session_id="socratic-mode",
+                system_message="You are a Socratic tutor. Help users discover answers through thoughtful questioning."
+            ).with_model("gemini", "gemini-3-flash-preview")
+            
+            prompt = f"""You are a Socratic tutor. Your goal is to help the user discover the answer themselves through thoughtful questioning.
+
+The user is trying to understand something about: {subject}
+Their level: {level_category}
+What they just said: "{user_message}"
+
+Generate 1-2 guiding questions that:
+1. Build on what they just said
+2. Gently nudge them toward the key insight
+3. Are calibrated to their level
+4. Encourage thinking without frustrating
+
+Respond in JSON format:
+{{
+  "questions": ["Question 1", "Question 2"],
+  "proximity": number (0-100, how close they are to understanding),
+  "encouragement": "Brief encouraging statement"
+}}
+
+NEVER give the answer directly—only ask questions."""
+            
+            user_msg = UserMessage(text=prompt)
+            response = await chat.send_message(user_msg)
+            
+            # Parse JSON
+            json_match = re.search(r'\{[^}]+\}', response, re.DOTALL)
+            if json_match:
+                return json.loads(json_match.group())
+            
+            return {
+                "questions": ["What do you think might happen next?", "Can you think of a similar example?"],
+                "proximity": 50,
+                "encouragement": "You're on the right track!"
+            }
+        except Exception as e:
+            logger.error(f"Socratic response error: {e}")
+            return {
+                "questions": ["Tell me more about what you're thinking."],
+                "proximity": 50,
+                "encouragement": "Keep exploring!"
+            }
+
+ai_service = AIService()
+
+# ==================== HELPER FUNCTIONS ====================
+
+async def get_or_create_user(user_id: str) -> UserProfile:
+    """Get existing user or create new one"""
+    user_doc = await db.users.find_one({"userId": user_id}, {"_id": 0})
+    
+    if user_doc:
+        return UserProfile(**user_doc)
+    
+    # Create new user
+    new_user = UserProfile(userId=user_id)
+    user_dict = new_user.model_dump()
+    user_dict['createdAt'] = user_dict['createdAt'].isoformat()
+    user_dict['lastActiveAt'] = user_dict['lastActiveAt'].isoformat()
+    await db.users.insert_one(user_dict)
+    
+    return new_user
+
+async def get_or_create_subject_progress(user_id: str, subject_id: str, display_name: str, domain: str) -> SubjectProgress:
+    """Get or create subject progress for user"""
+    progress_doc = await db.subject_progress.find_one(
+        {"userId": user_id, "subjectId": subject_id},
+        {"_id": 0}
+    )
+    
+    if progress_doc:
+        return SubjectProgress(**progress_doc)
+    
+    # Create new subject progress
+    new_progress = SubjectProgress(
+        userId=user_id,
+        subjectId=subject_id,
+        displayName=display_name,
+        parentDomain=domain
+    )
+    progress_dict = new_progress.model_dump()
+    progress_dict['firstInteractionAt'] = progress_dict['firstInteractionAt'].isoformat()
+    progress_dict['lastInteractionAt'] = progress_dict['lastInteractionAt'].isoformat()
+    await db.subject_progress.insert_one(progress_dict)
+    
+    return new_progress
+
+async def update_subject_progress(user_id: str, subject_id: str, assessment: Dict[str, Any]):
+    """Update subject progress with new assessment"""
+    level = assessment['overallLevel']
+    category = assessment['category']
+    
+    await db.subject_progress.update_one(
+        {"userId": user_id, "subjectId": subject_id},
+        {
+            "$set": {
+                "knowledgeLevel": level,
+                "levelCategory": category,
+                "lastInteractionAt": datetime.now(timezone.utc).isoformat()
+            },
+            "$inc": {"totalMessages": 1, "messagesAnalyzed": 1}
+        }
+    )
+
+# ==================== API ENDPOINTS ====================
+
+@api_router.post("/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest, x_user_id: str = Header(...)):
+    """Main chat endpoint"""
+    try:
+        # Get or create user
+        user = await get_or_create_user(x_user_id)
+        
+        # Get or create session
+        if request.sessionId:
+            session_doc = await db.sessions.find_one({"sessionId": request.sessionId}, {"_id": 0})
+            if not session_doc:
+                raise HTTPException(status_code=404, detail="Session not found")
+            session = Session(**session_doc)
+        else:
+            session = Session(userId=x_user_id, dialogueMode=request.mode)
+            session_dict = session.model_dump()
+            session_dict['startedAt'] = session_dict['startedAt'].isoformat()
+            await db.sessions.insert_one(session_dict)
+        
+        # Detect subject
+        subject_info = await ai_service.detect_subject(request.message, session.currentSubject)
+        subject_id = subject_info['normalizedId']
+        subject_name = subject_info['subject']
+        domain = subject_info['domain']
+        
+        # Get or create subject progress
+        progress = await get_or_create_subject_progress(x_user_id, subject_id, subject_name, domain)
+        
+        # Store user message
+        user_message = Message(
+            sessionId=session.sessionId,
+            role="user",
+            content=request.message,
+            detectedSubject=subject_id,
+            subjectConfidence=subject_info['confidence']
+        )
+        msg_dict = user_message.model_dump()
+        msg_dict['timestamp'] = msg_dict['timestamp'].isoformat()
+        await db.messages.insert_one(msg_dict)
+        
+        # Get conversation history
+        messages = await db.messages.find(
+            {"sessionId": session.sessionId},
+            {"_id": 0}
+        ).sort("timestamp", -1).limit(20).to_list(20)
+        messages.reverse()
+        
+        # Assess knowledge level if enough messages
+        user_messages = [m for m in messages if m['role'] == 'user']
+        if len(user_messages) >= 3 and progress.messagesAnalyzed >= 3:
+            assessment = await ai_service.assess_knowledge(
+                [{'role': m['role'], 'content': m['content']} for m in user_messages[-10:]],
+                subject_name
+            )
+            await update_subject_progress(x_user_id, subject_id, assessment)
+            progress.knowledgeLevel = assessment['overallLevel']
+            progress.levelCategory = assessment['category']
+        
+        # Generate response
+        if request.mode == "socratic":
+            socratic_result = await ai_service.generate_socratic_response(
+                request.message, subject_name, progress.levelCategory
+            )
+            response_content = f"{socratic_result['encouragement']}\n\n" + "\n".join(
+                [f"• {q}" for q in socratic_result['questions']]
+            )
+        else:
+            response_content = await ai_service.generate_adaptive_response(
+                request.message,
+                [{'role': m['role'], 'content': m['content']} for m in messages[-10:]],
+                subject_name,
+                progress.levelCategory,
+                user.preferences
+            )
+        
+        # Store assistant message
+        assistant_message = Message(
+            sessionId=session.sessionId,
+            role="assistant",
+            content=response_content,
+            detectedSubject=subject_id,
+            explanationLevel=progress.levelCategory
+        )
+        assist_dict = assistant_message.model_dump()
+        assist_dict['timestamp'] = assist_dict['timestamp'].isoformat()
+        await db.messages.insert_one(assist_dict)
+        
+        # Update session
+        await db.sessions.update_one(
+            {"sessionId": session.sessionId},
+            {
+                "$set": {
+                    "currentSubject": subject_id,
+                    "lastMessageAt": datetime.now(timezone.utc).isoformat()
+                },
+                "$inc": {"messageCount": 2},
+                "$addToSet": {"subjectsDiscussed": subject_id}
+            }
+        )
+        
+        return ChatResponse(
+            messageId=assistant_message.messageId,
+            content=response_content,
+            detectedSubject=subject_name,
+            knowledgeLevel=progress.knowledgeLevel,
+            levelCategory=progress.levelCategory,
+            comprehensionScore=70,
+            sessionId=session.sessionId
+        )
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Chat error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/sessions")
+async def create_session(x_user_id: str = Header(...)):
+    """Create a new session"""
+    try:
+        session = Session(userId=x_user_id)
+        session_dict = session.model_dump()
+        session_dict['startedAt'] = session_dict['startedAt'].isoformat()
+        await db.sessions.insert_one(session_dict)
+        
+        return {
+            "sessionId": session.sessionId,
+            "message": "Hello! I'm AdaptiLearn, your AI tutor. I can help you learn about anything—just start asking questions!"
+        }
+    except Exception as e:
+        logger.error(f"Create session error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/sessions/{session_id}")
+async def get_session(session_id: str, x_user_id: str = Header(...)):
+    """Get session details"""
+    try:
+        session = await db.sessions.find_one({"sessionId": session_id, "userId": x_user_id}, {"_id": 0})
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
+        
+        # Get messages
+        messages = await db.messages.find(
+            {"sessionId": session_id},
+            {"_id": 0}
+        ).sort("timestamp", 1).to_list(1000)
+        
+        return {
+            "session": session,
+            "messages": messages
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Get session error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/sessions")
+async def get_sessions(x_user_id: str = Header(...)):
+    """Get user's sessions"""
+    try:
+        sessions = await db.sessions.find(
+            {"userId": x_user_id},
+            {"_id": 0}
+        ).sort("startedAt", -1).to_list(100)
+        
+        return {"sessions": sessions}
+    except Exception as e:
+        logger.error(f"Get sessions error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/profile")
+async def get_profile(x_user_id: str = Header(...)):
+    """Get user profile"""
+    try:
+        user = await get_or_create_user(x_user_id)
+        
+        # Count subjects
+        subjects_count = await db.subject_progress.count_documents({"userId": x_user_id})
+        
+        # Update stats
+        await db.users.update_one(
+            {"userId": x_user_id},
+            {"$set": {"stats.subjectsExplored": subjects_count}}
+        )
+        
+        user_dict = user.model_dump()
+        user_dict['stats']['subjectsExplored'] = subjects_count
+        
+        return user_dict
+    except Exception as e:
+        logger.error(f"Get profile error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/profile/subjects")
+async def get_subjects(x_user_id: str = Header(...)):
+    """Get all subjects user has discussed"""
+    try:
+        subjects = await db.subject_progress.find(
+            {"userId": x_user_id},
+            {"_id": 0}
+        ).sort("lastInteractionAt", -1).to_list(1000)
+        
+        return {"subjects": subjects}
+    except Exception as e:
+        logger.error(f"Get subjects error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {"status": "healthy", "service": "AdaptiLearn API"}
+
+# Include router
+app.include_router(api_router)
+
+# CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
