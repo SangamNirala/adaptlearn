@@ -272,9 +272,23 @@ Categories: 0-33=beginner, 34-66=intermediate, 67-100=advanced"""
             }
     
     async def generate_adaptive_response(self, user_message: str, conversation_history: List[Dict], 
-                                        subject: str, level_category: str, preferences: Dict) -> str:
+                                        subject: str, level_category: str, preferences: Dict, 
+                                        user_age: Optional[int] = None, user_work_type: Optional[str] = None) -> str:
         """Generate response calibrated to user's level"""
         try:
+            # Build user context
+            user_context = ""
+            if user_age:
+                user_context += f"User age: {user_age}. "
+            if user_work_type:
+                context_map = {
+                    "student": "User is a student - use educational examples and relatable scenarios",
+                    "professional": "User is a professional - connect to practical applications and career relevance",
+                    "hobbyist": "User is learning as a hobby - focus on interesting insights and enjoyment",
+                    "researcher": "User is a researcher - emphasize rigor, citations, and cutting-edge developments"
+                }
+                user_context += context_map.get(user_work_type, "")
+            
             # Level-specific instructions
             level_instructions = {
                 "beginner": """Use everyday language exclusively. Employ vivid analogies from daily life (cooking, sports, weather, games). 
@@ -291,6 +305,7 @@ Reference current research, key papers, and ongoing debates. Discuss limitations
 CURRENT CONTEXT:
 - Subject: {subject}
 - User's level: {level_category}
+{user_context}
 
 ADAPTATION RULES FOR {level_category.upper()} LEVEL:
 {level_instructions.get(level_category, level_instructions['intermediate'])}
