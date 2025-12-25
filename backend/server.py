@@ -440,7 +440,7 @@ async def update_subject_progress(user_id: str, subject_id: str, assessment: Dic
                 "levelCategory": category,
                 "lastInteractionAt": datetime.now(timezone.utc).isoformat()
             },
-            "$inc": {"totalMessages": 1, "messagesAnalyzed": 1}
+            "$inc": {"messagesAnalyzed": 1}
         }
     )
 
