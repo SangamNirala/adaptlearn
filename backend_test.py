@@ -10,7 +10,7 @@ import time
 from typing import Dict, Any, Optional
 
 # Backend URL from frontend/.env
-BACKEND_URL = "https://watermark-free-19.preview.emergentagent.com/api"
+BACKEND_URL = "https://judge-impressor.preview.emergentagent.com/api"
 TEST_USER_ID = "test_user_progression_123"
 
 class AdaptiLearnTester:
