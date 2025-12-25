@@ -34,6 +34,7 @@ function App() {
     age: '',
     workType: ''
   });
+  const [lightboxImage, setLightboxImage] = useState(null);
   const messagesEndRef = useRef(null);
   const userId = getUserId();
 
