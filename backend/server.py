@@ -609,6 +609,19 @@ async def chat(request: ChatRequest, x_user_id: str = Header(...)):
                 user.workType
             )
         
+        # Determine if we should generate images
+        generated_images = []
+        image_decision = await ai_service.should_generate_image(
+            request.message, subject_name, response_content
+        )
+        
+        if image_decision.get('shouldGenerate', False):
+            logger.info(f"Generating images for topic: {subject_name}")
+            prompts = image_decision.get('imagePrompts', [])
+            if prompts:
+                generated_images = await ai_service.generate_images(prompts)
+                logger.info(f"Generated {len(generated_images)} images")
+        
         # Store assistant message
         assistant_message = Message(
             sessionId=session.sessionId,
