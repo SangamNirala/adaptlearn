@@ -146,6 +146,7 @@ class FeedbackRequest(BaseModel):
 class AIService:
     def __init__(self):
         self.api_key = EMERGENT_LLM_KEY
+        self.image_gen = GeminiImageGeneration(api_key=GEMINI_IMAGE_API_KEY)
     
     async def detect_subject(self, message: str, previous_subject: Optional[str] = None) -> Dict[str, Any]:
         """Detect what subject the user is discussing"""
