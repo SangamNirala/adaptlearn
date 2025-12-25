@@ -489,10 +489,10 @@ def main():
     summary = tester.run_all_tests()
     
     # Save results to file
-    with open("/app/test_results_knowledge_progression.json", "w") as f:
+    with open("/app/test_results_image_generation.json", "w") as f:
         json.dump(summary, f, indent=2, default=str)
     
-    print(f"\n📊 Detailed results saved to: /app/test_results_knowledge_progression.json")
+    print(f"\n📊 Detailed results saved to: /app/test_results_image_generation.json")
     
     # Return exit code based on success
     return 0 if summary["failed"] == 0 else 1
