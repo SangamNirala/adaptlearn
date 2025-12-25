@@ -256,6 +256,194 @@ class AdaptiLearnTester:
         
         return self.get_summary()
 
+    def test_visual_topic_image_generation(self) -> bool:
+        """Test that visual topics generate images"""
+        print("=== TESTING VISUAL TOPIC IMAGE GENERATION ===\n")
+        
+        visual_topics = [
+            "What is photosynthesis?",
+            "Explain the solar system",
+            "Show me DNA structure",
+            "What does the human heart look like?",
+            "Explain the water cycle"
+        ]
+        
+        success = True
+        for topic in visual_topics:
+            print(f"--- Testing Visual Topic: {topic} ---")
+            response = self.send_chat_message(topic)
+            
+            if not response:
+                self.log_result("Visual Topic Test", False, f"Failed to get response for: {topic}")
+                success = False
+                continue
+            
+            images = response.get("images")
+            if images and len(images) > 0:
+                # Validate base64 encoding
+                try:
+                    for i, img_data in enumerate(images):
+                        base64.b64decode(img_data)
+                    self.log_result("Visual Topic Test", True, f"Generated {len(images)} valid base64 images for: {topic}")
+                except Exception as e:
+                    self.log_result("Visual Topic Test", False, f"Invalid base64 image data for {topic}: {str(e)}")
+                    success = False
+            else:
+                self.log_result("Visual Topic Test", False, f"No images generated for visual topic: {topic}")
+                success = False
+            
+            time.sleep(2)  # Rate limiting
+        
+        return success
+
+    def test_abstract_topic_no_images(self) -> bool:
+        """Test that abstract topics do NOT generate images"""
+        print("=== TESTING ABSTRACT TOPIC (NO IMAGES) ===\n")
+        
+        abstract_topics = [
+            "What is philosophy?",
+            "Explain logical reasoning",
+            "What is the meaning of life?",
+            "Tell me about ethics",
+            "What is consciousness?"
+        ]
+        
+        success = True
+        for topic in abstract_topics:
+            print(f"--- Testing Abstract Topic: {topic} ---")
+            response = self.send_chat_message(topic)
+            
+            if not response:
+                self.log_result("Abstract Topic Test", False, f"Failed to get response for: {topic}")
+                success = False
+                continue
+            
+            images = response.get("images")
+            if images is None or len(images) == 0:
+                self.log_result("Abstract Topic Test", True, f"Correctly no images generated for abstract topic: {topic}")
+            else:
+                self.log_result("Abstract Topic Test", False, f"Unexpected images generated for abstract topic: {topic} (got {len(images)} images)")
+                success = False
+            
+            time.sleep(2)  # Rate limiting
+        
+        return success
+
+    def test_chat_functionality_with_images(self) -> bool:
+        """Test that chat functionality still works properly with image generation"""
+        print("=== TESTING CHAT FUNCTIONALITY WITH IMAGES ===\n")
+        
+        # Test a visual topic
+        response = self.send_chat_message("Explain how a volcano works")
+        
+        if not response:
+            self.log_result("Chat Functionality", False, "Failed to get chat response")
+            return False
+        
+        # Check all expected fields are present
+        required_fields = ["messageId", "content", "detectedSubject", "sessionId"]
+        missing_fields = [field for field in required_fields if field not in response]
+        
+        if missing_fields:
+            self.log_result("Chat Functionality", False, f"Missing required fields: {missing_fields}")
+            return False
+        
+        # Check content is meaningful
+        content = response.get("content", "")
+        if len(content) < 50:
+            self.log_result("Chat Functionality", False, f"Response content too short: {len(content)} characters")
+            return False
+        
+        # Check if images were generated (expected for volcano topic)
+        images = response.get("images")
+        if images and len(images) > 0:
+            self.log_result("Chat Functionality", True, f"Chat working with {len(images)} images generated")
+        else:
+            self.log_result("Chat Functionality", True, "Chat working (no images generated for this topic)")
+        
+        return True
+
+    def test_image_generation_api_structure(self) -> bool:
+        """Test the API structure for image generation"""
+        print("=== TESTING IMAGE GENERATION API STRUCTURE ===\n")
+        
+        # Test with specific payload structure
+        payload = {
+            "message": "What is photosynthesis?",
+            "mode": "learning"
+        }
+        
+        try:
+            response = requests.post(
+                f"{BACKEND_URL}/chat", 
+                headers={"x-user-id": TEST_USER_ID}, 
+                json=payload, 
+                timeout=30
+            )
+            
+            if response.status_code != 200:
+                self.log_result("API Structure Test", False, f"API returned status {response.status_code}: {response.text}")
+                return False
+            
+            data = response.json()
+            
+            # Verify ChatResponse structure
+            expected_fields = ["messageId", "content", "sessionId"]
+            missing_fields = [field for field in expected_fields if field not in data]
+            
+            if missing_fields:
+                self.log_result("API Structure Test", False, f"Missing required fields in ChatResponse: {missing_fields}")
+                return False
+            
+            # Check images field
+            if "images" in data:
+                images = data["images"]
+                if images is not None and len(images) > 0:
+                    # Validate each image is base64
+                    for i, img in enumerate(images):
+                        if not isinstance(img, str):
+                            self.log_result("API Structure Test", False, f"Image {i} is not a string")
+                            return False
+                        try:
+                            base64.b64decode(img)
+                        except Exception as e:
+                            self.log_result("API Structure Test", False, f"Image {i} is not valid base64: {str(e)}")
+                            return False
+                    
+                    self.log_result("API Structure Test", True, f"API structure correct with {len(images)} valid base64 images")
+                else:
+                    self.log_result("API Structure Test", True, "API structure correct (no images)")
+            else:
+                self.log_result("API Structure Test", True, "API structure correct (images field not present)")
+            
+            return True
+            
+        except Exception as e:
+            self.log_result("API Structure Test", False, f"Exception during API test: {str(e)}")
+            return False
+
+    def test_error_handling(self) -> bool:
+        """Test error handling when image generation might fail"""
+        print("=== TESTING ERROR HANDLING ===\n")
+        
+        # Test with a very complex prompt that might cause issues
+        complex_prompt = "Generate a detailed molecular diagram of the most complex organic compound known to science with all electron configurations and quantum mechanical properties visualized in 3D space"
+        
+        response = self.send_chat_message(complex_prompt)
+        
+        if not response:
+            self.log_result("Error Handling", False, "Failed to get response for complex prompt")
+            return False
+        
+        # Even if image generation fails, chat should still work
+        content = response.get("content", "")
+        if len(content) < 20:
+            self.log_result("Error Handling", False, "Chat response too short, error handling may have failed")
+            return False
+        
+        self.log_result("Error Handling", True, "Chat continues to work even with complex image prompts")
+        return True
+
     def get_summary(self) -> Dict[str, Any]:
         """Get test summary"""
         total_tests = len(self.test_results)
