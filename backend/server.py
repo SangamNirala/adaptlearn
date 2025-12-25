@@ -660,7 +660,8 @@ async def chat(request: ChatRequest, x_user_id: str = Header(...)):
             knowledgeLevel=int(progress.knowledgeLevel) if progress.knowledgeLevel is not None else None,
             levelCategory=progress.levelCategory,
             comprehensionScore=70,
-            sessionId=session.sessionId
+            sessionId=session.sessionId,
+            images=generated_images if generated_images else None
         )
     
     except HTTPException:
