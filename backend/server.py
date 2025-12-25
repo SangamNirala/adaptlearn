@@ -43,6 +43,8 @@ class UserProfile(BaseModel):
     model_config = ConfigDict(extra="ignore")
     userId: str
     displayName: Optional[str] = None
+    age: Optional[int] = None
+    workType: Optional[str] = None  # student, professional, hobbyist, researcher
     createdAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     lastActiveAt: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     preferences: Dict[str, Any] = Field(default_factory=lambda: {
@@ -57,6 +59,7 @@ class UserProfile(BaseModel):
         "currentStreak": 0,
         "longestStreak": 0
     })
+    profileCompleted: bool = False
 
 class SubjectProgress(BaseModel):
     model_config = ConfigDict(extra="ignore")
