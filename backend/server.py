@@ -124,6 +124,7 @@ class ChatResponse(BaseModel):
     levelCategory: Optional[str] = None
     comprehensionScore: Optional[int] = None
     sessionId: str
+    images: Optional[List[str]] = None  # Base64 encoded images
 
 class ProfileSetupRequest(BaseModel):
     displayName: Optional[str] = None
