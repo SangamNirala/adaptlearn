@@ -495,7 +495,13 @@ async def chat(request: ChatRequest, x_user_id: str = Header(...)):
         
         # Assess knowledge level if enough messages
         user_messages = [m for m in messages if m['role'] == 'user']
-        if len(user_messages) >= 3 and progress.messagesAnalyzed >= 3:
+        # Run assessment after 3 messages initially, then every 4 messages to track progression
+        should_assess = (
+            (len(user_messages) >= 3 and progress.messagesAnalyzed == 0) or
+            (len(user_messages) >= 3 and progress.totalMessages % 4 == 0)
+        )
+        
+        if should_assess:
             assessment = await ai_service.assess_knowledge(
                 [{'role': m['role'], 'content': m['content']} for m in user_messages[-10:]],
                 subject_name
