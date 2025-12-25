@@ -141,6 +141,19 @@ backend:
         agent: "main"
         comment: "Fixed validation error by converting knowledgeLevel from float to int. The AI was returning values like 73.35, 76.35 but ChatResponse expected integer. Added int() conversion in both update_subject_progress function and when assigning to progress.knowledgeLevel. This fix resolves the 'Sorry, I encountered an error' message users were seeing."
 
+frontend:
+  - task: "Markdown and LaTeX Rendering"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Installed react-markdown, remark-math, remark-gfm, rehype-katex, and katex libraries. Updated message rendering to use ReactMarkdown component with math and GFM plugins. Added comprehensive CSS styling for markdown elements (headings, lists, code blocks, tables) and LaTeX formulas. Bold text (**text**) now renders properly, and math formulas ($formula$ and $$formula$$) display correctly. Output is now readable and properly formatted."
+
 metadata:
   created_by: "main_agent"
   version: "1.0"
