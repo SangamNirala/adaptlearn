@@ -388,6 +388,78 @@ NEVER give the answer directly—only ask questions."""
                 "encouragement": "Keep exploring!"
             }
 
+    async def should_generate_image(self, user_message: str, subject: str, response_content: str) -> Dict[str, Any]:
+        """Determine if the topic would benefit from visual representation"""
+        try:
+            chat = LlmChat(
+                api_key=self.api_key,
+                session_id="image-decision",
+                system_message="You are an expert at determining if educational content would benefit from visual aids."
+            ).with_model("gemini", "gemini-3-flash-preview")
+            
+            prompt = f"""Analyze if this educational exchange would benefit from AI-generated images.
+
+Subject: {subject}
+User Question: "{user_message}"
+AI Response: "{response_content[:500]}..."
+
+Consider:
+- Does this topic have strong visual elements? (anatomy, architecture, art, geography, astronomy, biology, chemistry, physics concepts, etc.)
+- Would a diagram, illustration, or visual aid significantly enhance understanding?
+- Is this abstract or purely conceptual? (philosophy, mathematics theory, logic - less suitable)
+
+Respond in JSON format:
+{{
+  "shouldGenerate": true/false,
+  "reasoning": "Brief explanation",
+  "imagePrompts": ["Prompt 1", "Prompt 2"] (only if shouldGenerate is true, max 2 prompts)
+}}
+
+Generate descriptive, educational image prompts that illustrate the concept being taught."""
+            
+            user_msg = UserMessage(text=prompt)
+            response = await chat.send_message(user_msg)
+            
+            # Parse JSON
+            json_match = re.search(r'\{[^}]+\}', response, re.DOTALL)
+            if json_match:
+                result = json.loads(json_match.group())
+                return result
+            
+            return {"shouldGenerate": False, "reasoning": "Failed to parse", "imagePrompts": []}
+        except Exception as e:
+            logger.error(f"Image decision error: {e}")
+            return {"shouldGenerate": False, "reasoning": "Error", "imagePrompts": []}
+    
+    async def generate_images(self, prompts: List[str]) -> List[str]:
+        """Generate images and return as base64 strings"""
+        try:
+            all_images = []
+            
+            for prompt in prompts[:2]:  # Limit to 2 images max
+                try:
+                    # Generate image using Gemini
+                    images = await self.image_gen.generate_images(
+                        prompt=prompt,
+                        model="imagen-4.0-fast-generate-001",
+                        number_of_images=1
+                    )
+                    
+                    # Convert to base64
+                    if images and len(images) > 0:
+                        image_base64 = base64.b64encode(images[0]).decode('utf-8')
+                        all_images.append(image_base64)
+                        logger.info(f"Generated image for prompt: {prompt[:50]}...")
+                except Exception as img_error:
+                    logger.error(f"Failed to generate individual image: {img_error}")
+                    continue
+            
+            return all_images
+        except Exception as e:
+            logger.error(f"Image generation error: {e}")
+            return []
+
+
 ai_service = AIService()
 
 # ==================== HELPER FUNCTIONS ====================
