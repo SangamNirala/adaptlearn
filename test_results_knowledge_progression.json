@@ -9,16 +9,16 @@
       "success": true,
       "details": "Backend is accessible",
       "data": null,
-      "timestamp": 1766652512.1062825
+      "timestamp": 1766652621.7813146
     },
     {
       "test": "Create Session",
       "success": true,
       "details": "Session created successfully",
       "data": {
-        "sessionId": "32c77d13-199e-40a7-90f5-b72f4cfa7254"
+        "sessionId": "a5acab61-fccc-40e3-a896-8eede39d7cdb"
       },
-      "timestamp": 1766652512.1687968
+      "timestamp": 1766652621.8596172
     },
     {
       "test": "Send Message",
@@ -30,7 +30,7 @@
         "levelCategory": "beginner",
         "detectedSubject": "Quantum entanglement"
       },
-      "timestamp": 1766652519.8928578
+      "timestamp": 1766652628.851246
     },
     {
       "test": "Send Message",
@@ -42,21 +42,21 @@
         "levelCategory": "beginner",
         "detectedSubject": "quantum-entanglement"
       },
-      "timestamp": 1766652528.025603
+      "timestamp": 1766652639.6437554
     },
     {
       "test": "Send Message",
       "success": false,
-      "details": "Failed with status 520: {\"detail\":\"1 validation error for ChatResponse\\nknowledgeLevel\\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=10.25, input_type=float]\\n    For further information visit https://errors.pydantic.dev/2.12/v/int_from_float\"}",
+      "details": "Failed with status 520: {\"detail\":\"1 validation error for SubjectProgress\\nknowledgeLevel\\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=10.25, input_type=float]\\n    For further information visit https://errors.pydantic.dev/2.12/v/int_from_float\"}",
       "data": null,
-      "timestamp": 1766652541.4772985
+      "timestamp": 1766652641.6457129
     },
     {
       "test": "Knowledge Progression",
       "success": false,
       "details": "Failed to send message 3",
       "data": null,
-      "timestamp": 1766652541.4790132
+      "timestamp": 1766652641.647139
     },
     {
       "test": "Profile Subjects",
@@ -68,7 +68,7 @@
         "levelCategory": "beginner",
         "totalMessages": 1
       },
-      "timestamp": 1766652541.5623004
+      "timestamp": 1766652641.7063015
     }
   ]
 }
