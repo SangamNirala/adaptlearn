@@ -138,7 +138,8 @@ function App() {
       const assistantMessage = {
         role: 'assistant',
         content: response.data.content,
-        timestamp: new Date()
+        timestamp: new Date(),
+        images: response.data.images || []
       };
 
       setMessages(prev => [...prev, assistantMessage]);
