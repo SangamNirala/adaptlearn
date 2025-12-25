@@ -238,7 +238,7 @@ class AdaptiLearnTester:
 
     def run_all_tests(self) -> Dict[str, Any]:
         """Run all tests and return summary"""
-        print("🧪 Starting AdaptiLearn Knowledge Progression Tests\n")
+        print("🧪 Starting AdaptiLearn AI Image Generation Tests\n")
         
         # Test 1: Health check
         if not self.test_health_check():
@@ -248,11 +248,20 @@ class AdaptiLearnTester:
         if not self.test_create_session():
             return self.get_summary()
         
-        # Test 3: Knowledge progression scenario
-        progression_success = self.test_knowledge_progression()
+        # Test 3: Visual topics should generate images
+        self.test_visual_topic_image_generation()
         
-        # Test 4: Verify stored progress
-        profile_success = self.test_get_profile_subjects()
+        # Test 4: Abstract topics should NOT generate images
+        self.test_abstract_topic_no_images()
+        
+        # Test 5: Chat functionality with images
+        self.test_chat_functionality_with_images()
+        
+        # Test 6: API structure validation
+        self.test_image_generation_api_structure()
+        
+        # Test 7: Error handling
+        self.test_error_handling()
         
         return self.get_summary()
 
