@@ -27,6 +27,7 @@ db = client[os.environ['DB_NAME']]
 
 # Emergent LLM key
 EMERGENT_LLM_KEY = os.environ['EMERGENT_LLM_KEY']
+GEMINI_IMAGE_API_KEY = os.environ['GEMINI_IMAGE_API_KEY']
 
 # Create the main app
 app = FastAPI()
