@@ -486,6 +486,12 @@ async def chat(request: ChatRequest, x_user_id: str = Header(...)):
         msg_dict['timestamp'] = msg_dict['timestamp'].isoformat()
         await db.messages.insert_one(msg_dict)
         
+        # Increment message counter for progress tracking
+        await db.subject_progress.update_one(
+            {"userId": x_user_id, "subjectId": subject_id},
+            {"$inc": {"totalMessages": 1}}
+        )
+        
         # Get conversation history
         messages = await db.messages.find(
             {"sessionId": session.sessionId},
