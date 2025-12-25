@@ -514,7 +514,7 @@ async def chat(request: ChatRequest, x_user_id: str = Header(...)):
                 subject_name
             )
             await update_subject_progress(x_user_id, subject_id, assessment)
-            progress.knowledgeLevel = assessment['overallLevel']
+            progress.knowledgeLevel = int(assessment['overallLevel'])
             progress.levelCategory = assessment['category']
         
         # Generate response
