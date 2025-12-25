@@ -1,0 +1,74 @@
+{
+  "total_tests": 7,
+  "passed": 5,
+  "failed": 2,
+  "success_rate": 71.42857142857143,
+  "results": [
+    {
+      "test": "Health Check",
+      "success": true,
+      "details": "Backend is accessible",
+      "data": null,
+      "timestamp": 1766652512.1062825
+    },
+    {
+      "test": "Create Session",
+      "success": true,
+      "details": "Session created successfully",
+      "data": {
+        "sessionId": "32c77d13-199e-40a7-90f5-b72f4cfa7254"
+      },
+      "timestamp": 1766652512.1687968
+    },
+    {
+      "test": "Send Message",
+      "success": true,
+      "details": "Message sent successfully",
+      "data": {
+        "message": "What is quantum entanglement?",
+        "knowledgeLevel": 33,
+        "levelCategory": "beginner",
+        "detectedSubject": "Quantum entanglement"
+      },
+      "timestamp": 1766652519.8928578
+    },
+    {
+      "test": "Send Message",
+      "success": true,
+      "details": "Message sent successfully",
+      "data": {
+        "message": "Can you explain it more?",
+        "knowledgeLevel": 33,
+        "levelCategory": "beginner",
+        "detectedSubject": "quantum-entanglement"
+      },
+      "timestamp": 1766652528.025603
+    },
+    {
+      "test": "Send Message",
+      "success": false,
+      "details": "Failed with status 520: {\"detail\":\"1 validation error for ChatResponse\\nknowledgeLevel\\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=10.25, input_type=float]\\n    For further information visit https://errors.pydantic.dev/2.12/v/int_from_float\"}",
+      "data": null,
+      "timestamp": 1766652541.4772985
+    },
+    {
+      "test": "Knowledge Progression",
+      "success": false,
+      "details": "Failed to send message 3",
+      "data": null,
+      "timestamp": 1766652541.4790132
+    },
+    {
+      "test": "Profile Subjects",
+      "success": true,
+      "details": "Quantum physics subject found in profile",
+      "data": {
+        "subjectId": "quantum-states",
+        "knowledgeLevel": 10.25,
+        "levelCategory": "beginner",
+        "totalMessages": 1
+      },
+      "timestamp": 1766652541.5623004
+    }
+  ]
+}
