@@ -429,7 +429,7 @@ async def get_or_create_subject_progress(user_id: str, subject_id: str, display_
 
 async def update_subject_progress(user_id: str, subject_id: str, assessment: Dict[str, Any]):
     """Update subject progress with new assessment"""
-    level = assessment['overallLevel']
+    level = int(assessment['overallLevel'])
     category = assessment['category']
     
     await db.subject_progress.update_one(
