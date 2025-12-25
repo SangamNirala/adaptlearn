@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { Send, BookOpen, Brain, MessageCircle, Settings, BarChart3, Sparkles } from 'lucide-react';
+import { Send, BookOpen, Brain, MessageCircle, Settings, BarChart3, Sparkles, User, X } from 'lucide-react';
 import '@/App.css';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -26,14 +26,19 @@ function App() {
   const [knowledgeLevel, setKnowledgeLevel] = useState(null);
   const [levelCategory, setLevelCategory] = useState(null);
   const [showSidebar, setShowSidebar] = useState(false);
+  const [showProfileSetup, setShowProfileSetup] = useState(false);
   const [profile, setProfile] = useState(null);
   const [subjects, setSubjects] = useState([]);
+  const [profileData, setProfileData] = useState({
+    displayName: '',
+    age: '',
+    workType: ''
+  });
   const messagesEndRef = useRef(null);
   const userId = getUserId();
 
   useEffect(() => {
-    initializeSession();
-    loadProfile();
+    initializeApp();
   }, []);
 
   useEffect(() => {
@@ -42,6 +47,11 @@ function App() {
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const initializeApp = async () => {
+    await loadProfile();
+    await initializeSession();
   };
 
   const initializeSession = async () => {
@@ -70,8 +80,32 @@ function App() {
       ]);
       setProfile(profileRes.data);
       setSubjects(subjectsRes.data.subjects);
+      
+      // Show profile setup if not completed
+      if (!profileRes.data.profileCompleted) {
+        setShowProfileSetup(true);
+      }
     } catch (error) {
       console.error('Failed to load profile:', error);
+    }
+  };
+
+  const handleProfileSetup = async (e) => {
+    e.preventDefault();
+    try {
+      await axios.post(
+        `${API}/profile/setup`,
+        {
+          displayName: profileData.displayName || undefined,
+          age: profileData.age ? parseInt(profileData.age) : undefined,
+          workType: profileData.workType || undefined
+        },
+        { headers: { 'x-user-id': userId } }
+      );
+      setShowProfileSetup(false);
+      await loadProfile();
+    } catch (error) {
+      console.error('Failed to setup profile:', error);
     }
   };
 
@@ -136,6 +170,69 @@ function App() {
 
   return (
     <div className="app-container" data-testid="adaptlearn-app">
+      {/* Profile Setup Modal */}
+      {showProfileSetup && (
+        <div className="modal-overlay" data-testid="profile-setup-modal">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h2>Welcome to AdaptiLearn!</h2>
+              <button onClick={() => setShowProfileSetup(false)} className="modal-close">
+                <X size={20} />
+              </button>
+            </div>
+            <p className="modal-description">
+              Let's personalize your learning experience. Tell us a bit about yourself:
+            </p>
+            <form onSubmit={handleProfileSetup} data-testid="profile-setup-form">
+              <div className="form-group">
+                <label>Name (Optional)</label>
+                <input
+                  type="text"
+                  value={profileData.displayName}
+                  onChange={(e) => setProfileData({...profileData, displayName: e.target.value})}
+                  placeholder="What should we call you?"
+                  data-testid="profile-name-input"
+                />
+              </div>
+              <div className="form-group">
+                <label>Age (Optional)</label>
+                <input
+                  type="number"
+                  value={profileData.age}
+                  onChange={(e) => setProfileData({...profileData, age: e.target.value})}
+                  placeholder="Your age"
+                  min="1"
+                  max="120"
+                  data-testid="profile-age-input"
+                />
+              </div>
+              <div className="form-group">
+                <label>I am a... (Optional)</label>
+                <select
+                  value={profileData.workType}
+                  onChange={(e) => setProfileData({...profileData, workType: e.target.value})}
+                  data-testid="profile-worktype-select"
+                >
+                  <option value="">Select one</option>
+                  <option value="student">Student</option>
+                  <option value="professional">Professional</option>
+                  <option value="hobbyist">Hobbyist</option>
+                  <option value="researcher">Researcher</option>
+                </select>
+              </div>
+              <div className="modal-actions">
+                <button type="button" onClick={() => setShowProfileSetup(false)} className="btn-secondary">
+                  Skip for now
+                </button>
+                <button type="submit" className="btn-primary" data-testid="profile-submit-btn">
+                  Continue
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="app-header" data-testid="app-header">
         <div className="header-content">
@@ -164,6 +261,15 @@ function App() {
             >
               <Sparkles size={16} />
               <span>{mode === 'learning' ? 'Learning' : 'Socratic'}</span>
+            </button>
+            
+            <button
+              className="icon-button"
+              onClick={() => setShowProfileSetup(true)}
+              title="Edit Profile"
+              data-testid="profile-settings-btn"
+            >
+              <User size={20} />
             </button>
             
             <button
@@ -246,7 +352,27 @@ function App() {
             <div className="sidebar-content">
               {profile && (
                 <div className="stats-section">
-                  <h3>Statistics</h3>
+                  <h3>Profile</h3>
+                  {profile.displayName && (
+                    <div className="stat-item">
+                      <span>Name</span>
+                      <strong>{profile.displayName}</strong>
+                    </div>
+                  )}
+                  {profile.age && (
+                    <div className="stat-item">
+                      <span>Age</span>
+                      <strong>{profile.age}</strong>
+                    </div>
+                  )}
+                  {profile.workType && (
+                    <div className="stat-item">
+                      <span>Type</span>
+                      <strong className="capitalize">{profile.workType}</strong>
+                    </div>
+                  )}
+                  
+                  <h3 className="mt-4">Statistics</h3>
                   <div className="stat-item">
                     <span>Subjects Explored</span>
                     <strong data-testid="subjects-count">{profile.stats.subjectsExplored}</strong>
