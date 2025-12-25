@@ -429,6 +429,33 @@ function App() {
           </div>
         )}
       </div>
+
+      {/* Image Lightbox */}
+      {lightboxImage && (
+        <div 
+          className="lightbox-overlay" 
+          onClick={() => setLightboxImage(null)}
+          data-testid="image-lightbox"
+        >
+          <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
+            <button 
+              className="lightbox-close" 
+              onClick={() => setLightboxImage(null)}
+              aria-label="Close"
+            >
+              <X size={24} />
+            </button>
+            <img src={lightboxImage} alt="Full size view" className="lightbox-image" />
+            <a 
+              href={lightboxImage} 
+              download="adaptlearn-image.png"
+              className="lightbox-download"
+            >
+              Download Image
+            </a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
