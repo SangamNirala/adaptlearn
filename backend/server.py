@@ -122,6 +122,21 @@ class ChatResponse(BaseModel):
     comprehensionScore: Optional[int] = None
     sessionId: str
 
+class ProfileSetupRequest(BaseModel):
+    displayName: Optional[str] = None
+    age: Optional[int] = None
+    workType: Optional[str] = None  # student, professional, hobbyist, researcher
+
+class PreferencesUpdateRequest(BaseModel):
+    explanationDepth: Optional[str] = None
+    analogyTypes: Optional[List[str]] = None
+    learningStyle: Optional[str] = None
+
+class FeedbackRequest(BaseModel):
+    messageId: str
+    helpful: bool
+    feedback: Optional[str] = None
+
 # ==================== AI SERVICES ====================
 
 class AIService:
