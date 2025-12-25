@@ -656,6 +656,229 @@ async def get_subjects(x_user_id: str = Header(...)):
         logger.error(f"Get subjects error: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@api_router.post("/profile/setup")
+async def setup_profile(request: ProfileSetupRequest, x_user_id: str = Header(...)):
+    """Setup user profile with age and work type"""
+    try:
+        update_data = {"profileCompleted": True}
+        if request.displayName:
+            update_data["displayName"] = request.displayName
+        if request.age:
+            update_data["age"] = request.age
+        if request.workType:
+            update_data["workType"] = request.workType
+        
+        await db.users.update_one(
+            {"userId": x_user_id},
+            {"$set": update_data}
+        )
+        
+        return {"message": "Profile setup completed successfully", "data": update_data}
+    except Exception as e:
+        logger.error(f"Profile setup error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.patch("/profile/preferences")
+async def update_preferences(request: PreferencesUpdateRequest, x_user_id: str = Header(...)):
+    """Update user learning preferences"""
+    try:
+        update_data = {}
+        if request.explanationDepth:
+            update_data["preferences.explanationDepth"] = request.explanationDepth
+        if request.analogyTypes:
+            update_data["preferences.analogyTypes"] = request.analogyTypes
+        if request.learningStyle:
+            update_data["preferences.learningStyle"] = request.learningStyle
+        
+        await db.users.update_one(
+            {"userId": x_user_id},
+            {"$set": update_data}
+        )
+        
+        return {"message": "Preferences updated successfully"}
+    except Exception as e:
+        logger.error(f"Update preferences error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/chat/feedback")
+async def submit_feedback(request: FeedbackRequest, x_user_id: str = Header(...)):
+    """Submit feedback on a message"""
+    try:
+        await db.messages.update_one(
+            {"messageId": request.messageId},
+            {"$set": {"helpful": request.helpful, "feedback": request.feedback}}
+        )
+        
+        return {"message": "Feedback submitted successfully"}
+    except Exception as e:
+        logger.error(f"Submit feedback error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/sessions/{session_id}/pause")
+async def pause_session(session_id: str, x_user_id: str = Header(...)):
+    """Pause a session"""
+    try:
+        session = await db.sessions.find_one({"sessionId": session_id, "userId": x_user_id}, {"_id": 0})
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
+        
+        await db.sessions.update_one(
+            {"sessionId": session_id},
+            {"$set": {"status": "paused"}}
+        )
+        
+        return {"message": "Session paused successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Pause session error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/sessions/{session_id}/resume")
+async def resume_session(session_id: str, x_user_id: str = Header(...)):
+    """Resume a paused session"""
+    try:
+        session = await db.sessions.find_one({"sessionId": session_id, "userId": x_user_id}, {"_id": 0})
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
+        
+        await db.sessions.update_one(
+            {"sessionId": session_id},
+            {"$set": {"status": "active"}}
+        )
+        
+        # Get recent messages for context
+        recent_messages = await db.messages.find(
+            {"sessionId": session_id},
+            {"_id": 0}
+        ).sort("timestamp", -1).limit(3).to_list(3)
+        
+        context_summary = "Continuing our conversation"
+        if recent_messages and session.get("currentSubject"):
+            context_summary = f"Let's continue discussing {session.get('currentSubject')}. "
+        
+        return {
+            "message": "Session resumed successfully",
+            "contextReminder": context_summary,
+            "recentMessages": list(reversed(recent_messages))
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Resume session error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.post("/sessions/{session_id}/end")
+async def end_session(session_id: str, x_user_id: str = Header(...)):
+    """End a session and get statistics"""
+    try:
+        session = await db.sessions.find_one({"sessionId": session_id, "userId": x_user_id}, {"_id": 0})
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
+        
+        # Calculate statistics
+        end_time = datetime.now(timezone.utc)
+        start_time = datetime.fromisoformat(session['startedAt']) if isinstance(session['startedAt'], str) else session['startedAt']
+        duration = (end_time - start_time).total_seconds() / 60
+        
+        await db.sessions.update_one(
+            {"sessionId": session_id},
+            {
+                "$set": {
+                    "status": "completed",
+                    "endedAt": end_time.isoformat()
+                }
+            }
+        )
+        
+        stats = {
+            "duration": round(duration, 2),
+            "messageCount": session.get("messageCount", 0),
+            "subjectsDiscussed": session.get("subjectsDiscussed", []),
+            "subjectCount": len(session.get("subjectsDiscussed", []))
+        }
+        
+        return {
+            "message": "Session ended successfully",
+            "statistics": stats
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"End session error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/analytics/overview")
+async def get_analytics_overview(x_user_id: str = Header(...)):
+    """Get user's learning analytics overview"""
+    try:
+        # Get profile
+        user = await db.users.find_one({"userId": x_user_id}, {"_id": 0})
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        
+        # Get all subjects
+        subjects = await db.subject_progress.find(
+            {"userId": x_user_id},
+            {"_id": 0}
+        ).to_list(1000)
+        
+        # Calculate analytics
+        total_subjects = len(subjects)
+        subjects_by_level = {
+            "beginner": len([s for s in subjects if s.get("levelCategory") == "beginner"]),
+            "intermediate": len([s for s in subjects if s.get("levelCategory") == "intermediate"]),
+            "advanced": len([s for s in subjects if s.get("levelCategory") == "advanced"])
+        }
+        
+        # Get domains
+        domains = {}
+        for subject in subjects:
+            domain = subject.get("parentDomain", "other")
+            domains[domain] = domains.get(domain, 0) + 1
+        
+        return {
+            "totalSubjects": total_subjects,
+            "subjectsByLevel": subjects_by_level,
+            "domainDistribution": domains,
+            "stats": user.get("stats", {}),
+            "recentSubjects": subjects[:5] if len(subjects) > 0 else []
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Analytics overview error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@api_router.get("/analytics/subjects/{subject_id}")
+async def get_subject_analytics(subject_id: str, x_user_id: str = Header(...)):
+    """Get detailed analytics for a specific subject"""
+    try:
+        subject = await db.subject_progress.find_one(
+            {"userId": x_user_id, "subjectId": subject_id},
+            {"_id": 0}
+        )
+        
+        if not subject:
+            raise HTTPException(status_code=404, detail="Subject not found")
+        
+        # Get assessment history
+        assessments = await db.assessment_history.find(
+            {"userId": x_user_id, "subjectId": subject_id},
+            {"_id": 0}
+        ).sort("timestamp", 1).to_list(100)
+        
+        return {
+            "subject": subject,
+            "assessmentHistory": assessments,
+            "progressTrend": "improving" if len(assessments) > 1 and assessments[-1].get("knowledgeLevel", 0) > assessments[0].get("knowledgeLevel", 0) else "stable"
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Subject analytics error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @api_router.get("/health")
 async def health_check():
     """Health check endpoint"""
