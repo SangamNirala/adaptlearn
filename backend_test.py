@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-Backend Test Suite for AdaptiLearn Knowledge Level Progression
-Tests the knowledge level progression feature as described in the review request.
+Backend Test Suite for AdaptiLearn
+Tests knowledge level progression and AI Image Generation features.
 """
 
 import requests
 import json
 import time
+import base64
 from typing import Dict, Any, Optional
 
 # Backend URL from frontend/.env
 BACKEND_URL = "https://judge-impressor.preview.emergentagent.com/api"
-TEST_USER_ID = "test_user_progression_123"
+TEST_USER_ID = "test_user_image_gen_456"
 
 class AdaptiLearnTester:
     def __init__(self):
