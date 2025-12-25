@@ -1,24 +1,24 @@
 {
-  "total_tests": 7,
-  "passed": 5,
+  "total_tests": 17,
+  "passed": 15,
   "failed": 2,
-  "success_rate": 71.42857142857143,
+  "success_rate": 88.23529411764706,
   "results": [
     {
       "test": "Health Check",
       "success": true,
       "details": "Backend is accessible",
       "data": null,
-      "timestamp": 1766652621.7813146
+      "timestamp": 1766652688.9472802
     },
     {
       "test": "Create Session",
       "success": true,
       "details": "Session created successfully",
       "data": {
-        "sessionId": "a5acab61-fccc-40e3-a896-8eede39d7cdb"
+        "sessionId": "7bb03715-c543-4ed6-abfa-31c17818aff1"
       },
-      "timestamp": 1766652621.8596172
+      "timestamp": 1766652689.0228438
     },
     {
       "test": "Send Message",
@@ -30,7 +30,7 @@
         "levelCategory": "beginner",
         "detectedSubject": "Quantum entanglement"
       },
-      "timestamp": 1766652628.851246
+      "timestamp": 1766652698.2859051
     },
     {
       "test": "Send Message",
@@ -40,35 +40,135 @@
         "message": "Can you explain it more?",
         "knowledgeLevel": 33,
         "levelCategory": "beginner",
-        "detectedSubject": "quantum-entanglement"
+        "detectedSubject": "quantum entanglement"
       },
-      "timestamp": 1766652639.6437554
+      "timestamp": 1766652707.411579
     },
     {
       "test": "Send Message",
-      "success": false,
-      "details": "Failed with status 520: {\"detail\":\"1 validation error for SubjectProgress\\nknowledgeLevel\\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=10.25, input_type=float]\\n    For further information visit https://errors.pydantic.dev/2.12/v/int_from_float\"}",
-      "data": null,
-      "timestamp": 1766652641.6457129
+      "success": true,
+      "details": "Message sent successfully (Level: 10, Category: beginner)",
+      "data": {
+        "message": "Tell me about quantum states",
+        "knowledgeLevel": 10,
+        "levelCategory": "beginner",
+        "detectedSubject": "Quantum states"
+      },
+      "timestamp": 1766652719.0136795
     },
     {
-      "test": "Knowledge Progression",
-      "success": false,
-      "details": "Failed to send message 3",
+      "test": "Initial Assessment",
+      "success": true,
+      "details": "Initial assessment completed: Level 10, Category beginner",
       "data": null,
-      "timestamp": 1766652641.647139
+      "timestamp": 1766652719.0154703
+    },
+    {
+      "test": "Send Message",
+      "success": true,
+      "details": "Message sent successfully",
+      "data": {
+        "message": "How does the superposition collapse relate to the ...",
+        "knowledgeLevel": 56,
+        "levelCategory": "intermediate",
+        "detectedSubject": "Quantum measurement problem and wavefunction collapse"
+      },
+      "timestamp": 1766652740.1727505
+    },
+    {
+      "test": "Send Message",
+      "success": true,
+      "details": "Message sent successfully",
+      "data": {
+        "message": "What about the EPR paradox?",
+        "knowledgeLevel": 57,
+        "levelCategory": "intermediate",
+        "detectedSubject": "The EPR paradox"
+      },
+      "timestamp": 1766652758.2136946
+    },
+    {
+      "test": "Send Message",
+      "success": true,
+      "details": "Message sent successfully",
+      "data": {
+        "message": "Can you explain Bell's inequality theorem?",
+        "knowledgeLevel": 54,
+        "levelCategory": "intermediate",
+        "detectedSubject": "Bell's inequality theorem"
+      },
+      "timestamp": 1766652773.443019
+    },
+    {
+      "test": "Send Message",
+      "success": true,
+      "details": "Message sent successfully",
+      "data": {
+        "message": "What are the implications of non-locality for hidd...",
+        "knowledgeLevel": 79,
+        "levelCategory": "advanced",
+        "detectedSubject": "Hidden variable theories and non-locality"
+      },
+      "timestamp": 1766652794.1549568
+    },
+    {
+      "test": "Send Message",
+      "success": true,
+      "details": "Message sent successfully (Level: 79, Category: advanced)",
+      "data": {
+        "message": "How does quantum decoherence affect the measuremen...",
+        "knowledgeLevel": 79,
+        "levelCategory": "advanced",
+        "detectedSubject": "Quantum decoherence and the measurement problem"
+      },
+      "timestamp": 1766652818.5701418
+    },
+    {
+      "test": "Final Assessment",
+      "success": true,
+      "details": "Final assessment completed: Level 79, Category advanced",
+      "data": null,
+      "timestamp": 1766652818.5717218
+    },
+    {
+      "test": "Initial Level Range",
+      "success": false,
+      "details": "Initial level 10 not in expected range 25-40",
+      "data": null,
+      "timestamp": 1766652819.5719488
+    },
+    {
+      "test": "Final Level Range",
+      "success": false,
+      "details": "Final level 79 not in expected range 40-70",
+      "data": null,
+      "timestamp": 1766652819.5719683
+    },
+    {
+      "test": "Level Progression",
+      "success": true,
+      "details": "Level progressed by 69 points: 10 -> 79",
+      "data": null,
+      "timestamp": 1766652819.5719805
+    },
+    {
+      "test": "Category Progression",
+      "success": true,
+      "details": "Category progressed: beginner -> advanced",
+      "data": null,
+      "timestamp": 1766652819.5719938
     },
     {
       "test": "Profile Subjects",
       "success": true,
       "details": "Quantum physics subject found in profile",
       "data": {
-        "subjectId": "quantum-states",
-        "knowledgeLevel": 10.25,
-        "levelCategory": "beginner",
+        "subjectId": "quantum-decoherence-measurement-problem",
+        "knowledgeLevel": 79,
+        "levelCategory": "advanced",
         "totalMessages": 1
       },
-      "timestamp": 1766652641.7063015
+      "timestamp": 1766652827.8470633
     }
   ]
 }
